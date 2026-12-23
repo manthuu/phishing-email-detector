@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PhishLens | Phishing Email Detector</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="glow glow-a"></div><div class="glow glow-b"></div>
+
+  <nav class="wrap glass pill">
+    <span class="brand">PhishLens</span>
+    <span class="links"><a href="#analyze">Analyze</a><a href="#results">Results</a><a href="#how">How it works</a></span>
+  </nav>
+
+  <header class="wrap hero">
+    <div>
+      <h1>Spot phishing <span class="grad">before it spots you</span></h1>
+      <p class="lead">A machine learning model that reads an email, checks its wording and links, and tells you whether it looks like phishing.</p>
+      <div class="actions">
+        <a class="btn" href="#analyze">Analyze an email</a>
+        <a class="btn ghost" href="#results">View model results</a>
+      </div>
+      {% if metrics %}
+      <p class="stats"><strong>{{ "%.1f"|format(metrics.test.accuracy * 100) }}%</strong> test accuracy &nbsp;·&nbsp; <strong>{{ "{:,}".format(metrics.dataset.total) }}</strong> emails &nbsp;·&nbsp; {{ metrics.best }}</p>
+      {% endif %}
+    </div>
+    <img class="cube" src="{{ url_for('static', filename='cube.svg') }}" alt="Glass cube with a shield">
+  </header>
+
+  <main class="wrap">
+    <section id="analyze" class="glass card">
+      <h2>Analyze an email</h2>
+      <p class="muted">Paste the email text. Links are never opened. Use made-up or public examples, not your private mail.</p>
+      {% if not ready %}<p class="notice">The model is not trained yet. Run <code>python train.py</code>, then restart this app.</p>{% endif %}
+      <form method="post">
+        <textarea id="email" name="email" rows="8" placeholder="Paste an email here..." required>{{ text }}</textarea>
+        <div class="actions">
+          <button class="btn" type="submit">Analyze</button>
+          <button class="btn ghost" type="button" data-sample="phish">Try a phishing example</button>
+          <button class="btn ghost" type="button" data-sample="safe">Try a safe example</button>
+        </div>
+      </form>
+      {% if error %}<p class="notice bad">{{ error }}</p>{% endif %}
+
+      {% if result %}
+      <div class="verdict {{ 'phish' if result.is_phish else 'safe' }}">
+        <p class="v-label">{{ result.label }}</p>
+        <p class="muted">Model confidence: {{ result.confidence }}%</p>
+        <progress max="100" value="{{ result.confidence }}"></progress>
+      </div>
+      <div class="cols">
+        <div><h3>Warning signs</h3><ul>{% for r in result.reasons %}<li>{{ r }}</li>{% endfor %}</ul></div>
+        <div>
+          <h3>Words that mattered</h3>
+          {% if result.phish_words %}<p class="muted">Push toward phishing</p><p>{% for w in result.phish_words %}<span class="chip hot">{{ w }}</span>{% endfor %}</p>{% endif %}
+          {% if result.safe_words %}<p class="muted">Push toward safe</p><p>{% for w in result.safe_words %}<span class="chip cool">{{ w }}</span>{% endfor %}</p>{% endif %}
+          {% if not result.phish_words and not result.safe_words %}<p class="muted">No known words found.</p>{% endif %}
+        </div>
+      </div>
+      {% if result.links %}<h3>Links found (made unclickable)</h3><ul>{% for l in result.links %}<li><code>{{ l }}</code></li>{% endfor %}</ul>{% endif %}
+      {% endif %}
+    </section>
+
+    {% if metrics %}
+    <section id="results" class="glass card">
+      <h2>Model results</h2>
+      <p class="muted">Measured on {{ metrics.split.test }} emails the model never saw while training. The best model was picked on a separate validation set.</p>
+      <div class="tiles">
+        <div class="tile"><span>{{ "%.1f"|format(metrics.test.accuracy * 100) }}%</span>Accuracy</div>
+        <div class="tile"><span>{{ "%.1f"|format(metrics.test.precision * 100) }}%</span>Precision</div>
+        <div class="tile"><span>{{ "%.1f"|format(metrics.test.recall * 100) }}%</span>Recall</div>
+        <div class="tile"><span>{{ "%.1f"|format(metrics.test.f1 * 100) }}%</span>F1 score</div>
+      </div>
+      <div class="cols">
+        <img class="matrix" src="{{ url_for('static', filename='confusion_matrix.png') }}" alt="Confusion matrix on the test set">
+        <div>
+          <h3>Model comparison (validation)</h3>
+          <table>
+            <tr><th>Model</th><th>Accuracy</th><th>Recall</th><th>F1</th></tr>
+            {% for m in metrics.models %}
+            <tr><td>{{ m.name }}{% if m.name == metrics.best %} ★{% endif %}</td><td>{{ "%.1f"|format(m.accuracy * 100) }}%</td><td>{{ "%.1f"|format(m.recall * 100) }}%</td><td>{{ "%.1f"|format(m.f1 * 100) }}%</td></tr>
+            {% endfor %}
+          </table>
+          <h3>Top phishing words</h3>
+          <p>{% for w in metrics.top_phishing_words %}<span class="chip hot">{{ w }}</span>{% endfor %}</p>
+          <h3>Top safe words</h3>
+          <p>{% for w in metrics.top_safe_words %}<span class="chip cool">{{ w }}</span>{% endfor %}</p>
+        </div>
+      </div>
+    </section>
+    {% endif %}
+
+    <section id="how" class="cards3">
+      <div class="glass card"><h3>1. Learn</h3><p class="muted">The model studies thousands of emails already labelled phishing or safe.</p></div>
+      <div class="glass card"><h3>2. Extract</h3><p class="muted">Words become TF-IDF numbers. Links add features like raw IP addresses, shorteners and plain http.</p></div>
+      <div class="glass card"><h3>3. Decide</h3><p class="muted">The best of three models gives a verdict and a confidence score.</p></div>
+    </section>
+  </main>
+
+  <footer class="wrap muted">Educational project. Not a replacement for a real email security filter.</footer>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

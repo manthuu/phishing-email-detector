@@ -1,5 +1,6 @@
 """Web page for the phishing detector. Runs on your own computer only."""
 import json
+import os
 from pathlib import Path
 
 import joblib
@@ -61,4 +62,5 @@ def index():
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    port = int(os.environ.get("PORT", 5000))
+    app.run(host="0.0.0.0", port=port, debug=False)
